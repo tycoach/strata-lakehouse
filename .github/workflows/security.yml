@@ -1,0 +1,15 @@
+# Server-side check: local hooks can be skipped with --no-verify, this cannot.
+name: security
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  secret-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # scan the whole history
+          persist-credentials: false
+      - name: Scan history for secrets
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.0 git /repo --redact

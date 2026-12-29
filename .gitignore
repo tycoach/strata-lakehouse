@@ -1,0 +1,13 @@
+# Secrets and keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+certs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/

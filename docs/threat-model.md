@@ -1,0 +1,36 @@
+# Threat model (v0.1)
+
+## Assets
+| Asset | Why it matters |
+|---|---|
+| Storage, catalog and database credentials | Full read, write and delete of all data |
+| Table data and catalog metadata | Integrity of everything served |
+| API  | The only part meant for outside callers |
+| Source repository and CI | A poisoned change runs with platform access |
+
+## Actors
+| Actor | Example |
+|---|---|
+| Anyone reading the repository | Finds a committed secret |
+| A faulty or malicious pipeline | Reads or overwrites another pipeline's tables |
+| A compromised container or library | Moves to other services |
+| An API client  | Scraping, abuse, injection |
+| Untrusted source data | Malformed or hostile events |
+
+## Out of scope
+A compromised Windows host or an attacker with Docker access on this machine
+(that is equivalent to full control). Physical theft. High availability.
+
+## Assumptions
+Single developer. Ports are bound to 127.0.0.1 only. No real personal or customer data
+is loaded. Public source data can still contain usernames or IP addresses.
+
+## Open gaps
+- One S3 admin key is shared by all services.
+- Spark uses the Polaris root principal and runs as root in its container.
+- No TLS; all services share one network.
+- Secrets are environment variables, visible through `docker inspect`.
+- `scripts/init-catalog.sh` passes a secret on the curl command line.
+- Images are pinned by tag, not digest; libraries are downloaded at runtime.
+- Internal SeaweedFS ports have not been checked for authentication.
+- Secret scanning is pattern-based. Random passwords with no recognisable format can slip through.
