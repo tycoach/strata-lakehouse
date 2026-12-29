@@ -5,7 +5,7 @@ Status: `planned` until its test passes, then `verified`.
 | ID | Stage | Threat | Control | Test | Status |
 |---|---|---|---|---|---|
 | C-01 | S0 | Secret committed to Git | Pre-commit and CI secret scan | `scripts/test-secret-scan.sh` | Verified |
-| C-02 | S1 | Pipeline reaches other data | Separate principals and roles | Cross-pipeline read is denied | planned |
+| C-02 | S1 | Pipeline reaches other data | Separate principals and roles | Cross-pipeline read is denied | partial: catalog verified, storage pending|
 | C-03 | S1 | Long-lived storage key leaks | Temporary, table-scoped credentials | Access outside the table is denied | planned |
 | C-04 | S2 | Lateral movement | Network segmentation | Blocked connection fails | planned |
 | C-05 | S2 | Traffic read or altered | TLS with a private CA | Plaintext request is refused | planned |
