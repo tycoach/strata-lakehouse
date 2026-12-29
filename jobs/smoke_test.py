@@ -1,23 +1,14 @@
-"""Phase 0 exit test: one Delta table and one Iceberg table, written and read back.
+"""One Delta table and one Iceberg table, written and read back as one pipeline.
 
 Safe to rerun: both tables are replaced each time.
 """
-import os
-
 from delta.tables import DeltaTable
 from pyspark.sql import SparkSession
 
-DELTA_PATH = "s3a://lakehouse/delta/_smoke"
-ICEBERG_TABLE = "lake.smoke.events"
+from session import PIPELINE, build_session
 
-
-def build_session() -> SparkSession:
-    # The only setting that lives in code, because it is a secret.
-    return (
-        SparkSession.builder.appName("phase0-smoke-test")
-        .config("spark.sql.catalog.lake.credential", f"root:{os.environ['POLARIS_SECRET']}")
-        .getOrCreate()
-    )
+DELTA_PATH = f"s3a://lakehouse/delta/{PIPELINE}/_smoke"
+ICEBERG_TABLE = f"lake.{PIPELINE}.smoke_events"
 
 
 def check_delta(spark: SparkSession) -> None:
@@ -40,7 +31,6 @@ def check_delta(spark: SparkSession) -> None:
 
 
 def check_iceberg(spark: SparkSession) -> None:
-    spark.sql("CREATE NAMESPACE IF NOT EXISTS lake.smoke")
     spark.range(100).writeTo(ICEBERG_TABLE).using("iceberg").createOrReplace()
 
     count = spark.table(ICEBERG_TABLE).count()
@@ -48,7 +38,7 @@ def check_iceberg(spark: SparkSession) -> None:
 
 
 def main() -> None:
-    spark = build_session()
+    spark = build_session("smoke-test")
     check_delta(spark)
     print("PASS delta: write, merge, read")
     check_iceberg(spark)
