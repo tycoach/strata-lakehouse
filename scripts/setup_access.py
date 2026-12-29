@@ -67,6 +67,26 @@ def main() -> None:
         raise SystemExit("Root login failed. Is Polaris running?")
     for name in p.pipelines():
         onboard(name, token)
+        write_job_env(name)
+
+
+def write_job_env(name: str) -> None:
+    """The only secrets a pipeline's Spark job receives."""
+    env = p.load_env()
+    id_key, secret_key = p.env_keys(name)
+    prefix = f"PIPELINE_{name.upper()}_S3"
+    folder = p.ROOT_DIR / "secrets" / "pipelines"
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.parent.chmod(0o700)
+    path = folder / f"{name}.env"
+    path.touch(mode=0o600)
+    path.write_text(
+        f"PIPELINE={name}\n"
+        f"AWS_ACCESS_KEY_ID={env[f'{prefix}_ACCESS_KEY']}\n"
+        f"AWS_SECRET_ACCESS_KEY={env[f'{prefix}_SECRET_KEY']}\n"
+        f"POLARIS_CLIENT_ID={env[id_key]}\n"
+        f"POLARIS_CLIENT_SECRET={env[secret_key]}\n"
+    )
 
 
 if __name__ == "__main__":

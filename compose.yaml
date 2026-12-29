@@ -1,4 +1,5 @@
-# Local development stack: single node, no TLS, static storage key.
+# Local development stack: single node, no TLS.
+# Run scripts/storage_config.py before the first start.
 name: lakehouse
 
 # Shared by the one-off bootstrap job and the Polaris server.
@@ -29,11 +30,12 @@ services:
   # The signing key makes its internal control port (18333) require authentication.
   s3:
     image: chrislusf/seaweedfs:4.59
-    command: s3 -filer=s3-store:8888 -port=8333 -port.iceberg=0 -port.lance=0
+    command: >-
+      s3 -filer=s3-store:8888 -port=8333 -port.iceberg=0 -port.lance=0
+      -config=/etc/strata/identities.json -iam.config=/etc/strata/iam.json
     environment:
       WEED_JWT_FILER_SIGNING_KEY: ${STORAGE_SIGNING_KEY:?missing in .env}
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+    volumes: [./secrets/storage:/etc/strata:ro]
     ports: ["127.0.0.1:8333:8333"]
     networks: [storage, default]
     depends_on:
@@ -86,8 +88,9 @@ services:
     environment:
       <<: *polaris-db
       POLARIS_REALM_CONTEXT_REALMS: default-realm
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      # Polaris's own key has no direct data access; it can only request limited ones.
+      AWS_ACCESS_KEY_ID: ${POLARIS_S3_ACCESS_KEY:?run scripts/storage_config.py}
+      AWS_SECRET_ACCESS_KEY: ${POLARIS_S3_SECRET_KEY:?run scripts/storage_config.py}
       AWS_REGION: us-east-1
     ports: ["127.0.0.1:8181:8181", "127.0.0.1:8182:8182"]
     depends_on:
@@ -95,18 +98,19 @@ services:
     mem_limit: 1g
     restart: unless-stopped
 
-  # Batch and streaming compute, run on demand:
-  #   docker compose run --rm spark /opt/work/jobs/smoke_test.py
+  # Batch and streaming compute, run on demand, always as one pipeline:
+  #   PIPELINE=sandbox docker compose run --rm spark /opt/work/jobs/smoke_test.py
   spark:
     image: spark:4.1.4-scala2.13-java17-python3-ubuntu
     profiles: [compute]
     user: root  # local development only: lets Spark write the jar cache volume
     entrypoint: ["/opt/spark/bin/spark-submit"]
+    # Only this pipeline's keys. No admin storage key and no catalog root secret.
+    env_file:
+      - path: ./secrets/pipelines/${PIPELINE:-none}.env
+        required: false
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
       AWS_REGION: us-east-1
-      POLARIS_SECRET: ${POLARIS_SECRET}
     volumes:
       - ./spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
       - ./jobs:/opt/work/jobs:ro

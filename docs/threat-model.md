@@ -26,9 +26,10 @@ Single developer. Ports are bound to 127.0.0.1 only. No real personal or custome
 is loaded. Public source data can still contain usernames or IP addresses.
 
 ## Open gaps
-- One S3 admin key is shared by all services.
-- Spark uses the Polaris root principal and runs as root in its container.
-- No TLS; all services share one network.
+- The S3 admin key is static and held by the operator tools.
+- Delta storage keys are static, one per pipeline, and not rotated.
+- Spark runs as root in its container.
+- No TLS; compute, catalog, database and storage gateway share one network.
 - Secrets are environment variables, visible through `docker inspect`.
 - `scripts/init-catalog.sh` passes a secret on the curl command line.
 - Images are pinned by tag, not digest; libraries are downloaded at runtime.

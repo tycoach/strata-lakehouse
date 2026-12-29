@@ -18,7 +18,8 @@ call -X POST $API/management/v1/catalogs -d '{"catalog":{
   "storageConfigInfo":{"storageType":"S3",
     "allowedLocations":["s3://lakehouse/iceberg"],
     "endpoint":"http://s3:8333","endpointInternal":"http://s3:8333",
-    "pathStyleAccess":true,"stsUnavailable":true}}}'
+    "pathStyleAccess":true,"stsUnavailable":false,"kmsUnavailable":true,
+    "roleArn":"arn:aws:iam::000000000000:role/polaris-iceberg"}}}'
 
 echo -n "grant access: "
 call -X PUT $API/management/v1/catalogs/lake/catalog-roles/catalog_admin/grants \
