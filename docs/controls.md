@@ -12,6 +12,7 @@ Status: `planned` until its test passes, then `verified`.
 | C-06 | S3 | Container escape or abuse | Non-root, dropped capabilities | Runtime inspection check | planned |
 | C-07 | S3 | Vulnerable or swapped image | Digest pinning and scanning | CI fails on critical findings | planned |
 | C-08 | S4 | Misuse goes unnoticed | Audit logs and key rotation | Old key fails; use is logged | planned |
+| C-09 | S2 | Storage auth bypassed via internal ports | Private storage network, signed internal calls | `scripts/test-network.sh` | planned |
 
 Framework mapping (CIS Docker Benchmark, OWASP API Security Top 10) is added per
 control when it is implemented and checked against the current text.

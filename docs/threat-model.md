@@ -32,5 +32,4 @@ is loaded. Public source data can still contain usernames or IP addresses.
 - Secrets are environment variables, visible through `docker inspect`.
 - `scripts/init-catalog.sh` passes a secret on the curl command line.
 - Images are pinned by tag, not digest; libraries are downloaded at runtime.
-- Internal SeaweedFS ports have not been checked for authentication.
 - Secret scanning is pattern-based. Random passwords with no recognisable format can slip through.

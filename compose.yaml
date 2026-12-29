@@ -9,16 +9,40 @@ x-polaris-db: &polaris-db
   QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
 
 services:
-  # Object storage (S3 API)
+  # Storage internals (master, volume, filer). No authentication on most of these
+  # ports, so this service sits on a private network that only the gateway joins.
+  s3-store:
+    image: chrislusf/seaweedfs:4.59
+    command: server -dir=/data -filer -ip=s3-store -ip.bind=0.0.0.0 -volume.max=0 -master.volumeSizeLimitMB=1024 -master.telemetry=false
+    environment:
+      WEED_JWT_FILER_SIGNING_KEY: ${STORAGE_SIGNING_KEY:?missing in .env}
+    volumes: [storedata:/data]
+    networks: [storage]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://s3-store:9333/cluster/status && wget -q -O /dev/null http://s3-store:8888/"]
+      interval: 5s
+      retries: 30
+    mem_limit: 1g
+    restart: unless-stopped
+
+  # S3 gateway: the only storage component other services can reach.
+  # The signing key makes its internal control port (18333) require authentication.
   s3:
     image: chrislusf/seaweedfs:4.59
-    command: mini -dir=/data -s3.port=8333 -master.telemetry=false
+    command: s3 -filer=s3-store:8888 -port=8333 -port.iceberg=0 -port.lance=0
     environment:
+      WEED_JWT_FILER_SIGNING_KEY: ${STORAGE_SIGNING_KEY:?missing in .env}
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
     ports: ["127.0.0.1:8333:8333"]
-    volumes: [s3data:/data]
-    mem_limit: 1g
+    networks: [storage, default]
+    depends_on:
+      s3-store: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      retries: 30
+    mem_limit: 512m
     restart: unless-stopped
 
   # On-demand S3 client: docker compose run --rm awscli s3 ls
@@ -90,7 +114,12 @@ services:
     depends_on: [s3, polaris]
     mem_limit: 5g
 
+networks:
+  default:
+  storage:
+    internal: true
+
 volumes:
-  s3data:
+  storedata:
   pgdata:
   ivycache:
