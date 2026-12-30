@@ -3,3 +3,16 @@ name: wikimedia
 description: Wikimedia recent changes (first pipeline)
 # Writes are refused once the pipeline's bucket passes this (checked about once a minute).
 storage_quota_mb: 10240
+
+# The only internet hosts this pipeline's producer can reach.
+egress: [stream.wikimedia.org]
+
+source:
+  type: sse
+  url: https://stream.wikimedia.org/v2/stream/recentchange
+  # Wikimedia asks clients to say who they are and how to reach them.
+  user_agent: "strata-lakehouse/0.1 (https://github.com/tycoach/strata-lakehouse)"
+  key_field: meta.id
+  max_event_bytes: 262144
+  drop_if:
+    meta.domain: canary  # Wikimedia's own test events

@@ -1,4 +1,5 @@
-# Jobs for this pipeline. Start the platform first.
+# Jobs and producer for this pipeline. Start the platform first.
+#   docker compose -f pipelines/wikimedia/compose.yaml up -d producer
 #   docker compose -f pipelines/wikimedia/compose.yaml run --rm spark /opt/work/core/smoke_test.py
 name: strata-wikimedia
 
@@ -10,8 +11,28 @@ services:
     # Only this pipeline's keys. Written by infra/scripts/setup_access.py.
     env_file: [../../secrets/pipelines/wikimedia.env]
 
-# This pipeline's own network, created by the platform.
+  producer:
+    extends:
+      file: ../../infra/producer.yaml
+      service: producer
+    # A write-only broker login, and nothing else. Written by infra/scripts/setup_streaming.py.
+    env_file: [../../secrets/pipelines/wikimedia.producer.env]
+    volumes:
+      - ./pipeline.yaml:/etc/strata/pipeline.yaml:ro
+    # Not the job network: it reaches the broker and its proxy only.
+    networks: [ingest, egress]
+
+# This pipeline's own networks, created by the platform.
 networks:
   default:
     name: lakehouse_pipe_wikimedia
     external: true
+  ingest:
+    name: lakehouse_ingest_wikimedia
+    external: true
+  egress:
+    name: lakehouse_egress_wikimedia
+    external: true
+
+volumes:
+  producerstate:

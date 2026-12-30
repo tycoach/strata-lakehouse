@@ -39,3 +39,6 @@ is loaded. Public source data can still contain usernames or IP addresses.
   (211 MB into a 5 MB bucket in a local measurement).
 - Images are pinned by tag, not digest. Library checksums are trusted from the first build.
 - Secret scanning is pattern-based. Random passwords with no recognisable format can slip through.
+- The egress proxy checks the requested host name, not what travels inside the TLS tunnel.
+  A compromised producer could abuse an allowed host, or another site on the same servers.
+- The producer can reach the broker's ports, including the admin API, which requires a login.
