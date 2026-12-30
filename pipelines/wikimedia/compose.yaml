@@ -9,11 +9,6 @@ services:
       service: spark
     # Only this pipeline's keys. Written by infra/scripts/setup_access.py.
     env_file: [../../secrets/pipelines/wikimedia.env]
-    volumes:
-      - ivycache:/root/.ivy2  # not shared: one pipeline could tamper with another's libraries
-
-volumes:
-  ivycache:
 
 # Join the platform's network.
 networks:

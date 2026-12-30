@@ -1,13 +1,25 @@
-# The job every pipeline runs. Pipelines extend it and add only their own secrets and cache.
+# The job every pipeline runs. Pipelines extend it and add only their own secrets.
 # Paths here are relative to infra/.
 services:
   spark:
-    image: spark:4.1.4-scala2.13-java17-python3-ubuntu
-    user: root  # local development only: lets Spark write the jar cache volume
+    image: strata-job:local
+    build: ./images/job
+    pull_policy: never  # built here; never fetch something with this name from a registry
     entrypoint: ["/opt/spark/bin/spark-submit"]
     environment:
       AWS_REGION: us-east-1
+      HOME: /tmp
     volumes:
       - ./spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
       - ../core:/opt/work/core:ro
+    working_dir: /tmp
+    # Hardening, checked from inside by core/hardening_test.py
+    user: "185:185"  # the image's unprivileged "spark" user
+    read_only: true
+    # The only writable place, gone when the job ends. Nothing in it can be executed.
+    tmpfs: ["/tmp:size=1g,mode=1777,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 2048
+    cpus: 4
     mem_limit: 5g
