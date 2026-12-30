@@ -35,6 +35,7 @@ is loaded. Public source data can still contain usernames or IP addresses.
   including the catalog's management port (8182). Networks do not filter by port.
 - Gateway, catalog and broker are shared, so one of them being taken over spans pipelines.
 - Secrets are environment variables, visible through `docker inspect`.
-- `infra/scripts/init-catalog.sh` passes a secret on the curl command line.
+- Storage quotas are soft: checked about once a minute, so a fast writer overshoots
+  (211 MB into a 5 MB bucket in a local measurement).
 - Images are pinned by tag, not digest. Library checksums are trusted from the first build.
 - Secret scanning is pattern-based. Random passwords with no recognisable format can slip through.

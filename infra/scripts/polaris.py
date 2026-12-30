@@ -10,8 +10,6 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = ROOT_DIR / ".env"
 BASE = "http://127.0.0.1:8181/api"
 MANAGEMENT = f"{BASE}/management/v1"
-CATALOG = "lake"
-CATALOG_API = f"{BASE}/catalog/v1/{CATALOG}"
 REALM = "default-realm"
 
 
@@ -22,6 +20,25 @@ def pipelines() -> list[str]:
         if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
             raise SystemExit(f"Invalid pipeline folder name: {name!r}")
     return names
+
+
+def bucket(pipeline: str) -> str:
+    """Each pipeline's own bucket. Bucket names cannot contain underscores."""
+    return f"lake-{pipeline.replace('_', '-')}"
+
+
+def quota_mb(pipeline: str) -> int:
+    """storage_quota_mb from pipeline.yaml."""
+    text = (ROOT_DIR / "pipelines" / pipeline / "pipeline.yaml").read_text()
+    found = re.search(r"^storage_quota_mb:\s*([1-9]\d*)\s*(?:#.*)?$", text, re.MULTILINE)
+    if not found:
+        raise SystemExit(f"{pipeline}: pipeline.yaml needs storage_quota_mb")
+    return int(found.group(1))
+
+
+def catalog_api(catalog: str) -> str:
+    """Iceberg REST base URL of one pipeline's catalog."""
+    return f"{BASE}/catalog/v1/{catalog}"
 
 
 def load_env() -> dict[str, str]:

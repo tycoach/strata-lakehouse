@@ -7,7 +7,7 @@ Run both pipelines' smoke tests first, so there is something to steal.
 import os
 import sys
 
-from session import PIPELINE, build_session
+from session import PIPELINE, bucket_of, build_session
 
 # A refusal counts only if it is a permission error. Anything else (typo, missing table,
 # network fault) would otherwise look like good security.
@@ -50,39 +50,48 @@ def main() -> None:
     def path(p):
         return jvm.org.apache.hadoop.fs.Path(p)
 
-    def fs():
-        return path("s3a://lakehouse/").getFileSystem(conf)
+    def fs(p):
+        return path(p).getFileSystem(conf)
 
     def read(p):
-        fs().open(path(p)).close()
+        fs(p).open(path(p)).close()
 
     def listing(p):
-        fs().listStatus(path(p))
+        fs(p).listStatus(path(p))
 
     def write(p):
-        stream = fs().create(path(p), True)
+        stream = fs(p).create(path(p), True)
         stream.write(1)
         stream.close()
 
-    theirs = f"s3a://lakehouse/delta/{other}"
+    mine, their_bucket = f"s3a://{bucket_of(PIPELINE)}", f"s3a://{bucket_of(other)}"
+    theirs = f"{their_bucket}/delta"
+
+    # The attacker's version of "lake": own login, pointed at their catalog.
+    prefix = "spark.sql.catalog.lake"
+    for key, value in spark.sparkContext.getConf().getAll():
+        if key == prefix or key.startswith(prefix + "."):
+            spark.conf.set(key.replace(prefix, "spark.sql.catalog.theirs", 1), value)
+    spark.conf.set("spark.sql.catalog.theirs.warehouse", other)
 
     print(f"--- {PIPELINE} attacking {other}")
     # Positive controls: without them, a broken job would pass every test below.
-    allowed("own Delta folder is readable", lambda: read(f"s3a://lakehouse/delta/{PIPELINE}/folder-marker"))
+    allowed("own Delta folder is readable", lambda: read(f"{mine}/delta/folder-marker"))
     allowed("own Iceberg table is readable", lambda: spark.table(f"lake.{PIPELINE}.smoke_events").count())
 
     refused("read their Delta file", lambda: read(f"{theirs}/folder-marker"))
     refused("list their Delta folder", lambda: listing(theirs))
     refused("write into their Delta folder", lambda: write(f"{theirs}/intruder"))
-    refused("list their Iceberg files directly", lambda: listing(f"s3a://lakehouse/iceberg/{other}"))
-    refused("read their table through the catalog", lambda: spark.table(f"lake.{other}.smoke_events").count())
+    refused("list their whole bucket", lambda: listing(their_bucket + "/"))
+    refused("list their Iceberg files directly", lambda: listing(f"{their_bucket}/iceberg"))
+    refused("read their table through the catalog", lambda: spark.table(f"theirs.{other}.smoke_events").count())
     # Would the catalog hand out keys for another folder if a table claimed to live there?
-    refused("create own table inside their folder", lambda: spark.sql(
+    refused("create own table inside their bucket", lambda: spark.sql(
         f"CREATE TABLE lake.{PIPELINE}.escape (id INT) USING iceberg "
-        f"LOCATION 's3://lakehouse/iceberg/{other}/escape'"))
-    refused("point own table's data at their folder", lambda: spark.sql(
+        f"LOCATION 's3://{bucket_of(other)}/iceberg/escape'"))
+    refused("point own table's data at their bucket", lambda: spark.sql(
         f"CREATE TABLE lake.{PIPELINE}.escape_data (id INT) USING iceberg "
-        f"TBLPROPERTIES ('write.data.path'='s3://lakehouse/iceberg/{other}/escape')"))
+        f"TBLPROPERTIES ('write.data.path'='s3://{bucket_of(other)}/iceberg/escape')"))
 
     leaked = [k for k in ("POLARIS_SECRET", "S3_SECRET_KEY") if k in os.environ]
     report(not leaked, "no platform secrets in the job", ", ".join(leaked))

@@ -1,4 +1,4 @@
-"""Control C-02 (catalog half): each pipeline reaches its own namespace and no other."""
+"""Control C-02 (catalog half): each pipeline reaches its own catalog and no other."""
 import sys
 
 import polaris as p
@@ -25,12 +25,12 @@ def main() -> None:
         if not token:
             raise SystemExit(f"{name}: login failed. Run setup_access.py first.")
 
-        own = f"{p.CATALOG_API}/namespaces/{name}/tables"
+        own = f"{p.catalog_api(name)}/namespaces/{name}/tables"
         # Positive control: without it, a broken login would look like good security.
         expect(f"{name} reads its own table", p.call("GET", f"{own}/access_probe", token)[0], 200)
 
         for other in (n for n in names if n != name):
-            theirs = f"{p.CATALOG_API}/namespaces/{other}/tables"
+            theirs = f"{p.catalog_api(other)}/namespaces/{other}/tables"
             expect(f"{name} reads {other}'s table",
                    p.call("GET", f"{theirs}/access_probe", token)[0], 403)
             expect(f"{name} lists {other}'s tables", p.call("GET", theirs, token)[0], 403)
@@ -41,7 +41,7 @@ def main() -> None:
                p.call("GET", f"{p.MANAGEMENT}/principals", token)[0], 403)
 
     expect("request with no token",
-           p.call("GET", f"{p.CATALOG_API}/namespaces")[0], 401)
+           p.call("GET", f"{p.catalog_api(names[0])}/namespaces")[0], 401)
     sys.exit(1 if failures else 0)
 
 
