@@ -28,10 +28,10 @@ is loaded. Public source data can still contain usernames or IP addresses.
 ## Open gaps
 - The S3 admin key is static and held by the operator tools.
 - Delta storage keys are static, one per pipeline, and not rotated.
-- Spark runs as root in its container.
+- Service containers (storage, catalog, database, broker) are not hardened yet.
 - Broker traffic is unencrypted (SASL protects passwords, not messages).
 - No TLS; compute, catalog, database and storage gateway share one network.
 - Secrets are environment variables, visible through `docker inspect`.
 - `infra/scripts/init-catalog.sh` passes a secret on the curl command line.
-- Images are pinned by tag, not digest; libraries are downloaded at runtime.
+- Images are pinned by tag, not digest. Library checksums are trusted from the first build.
 - Secret scanning is pattern-based. Random passwords with no recognisable format can slip through.

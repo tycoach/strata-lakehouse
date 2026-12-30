@@ -9,7 +9,7 @@ Status: `planned` until its test passes, then `verified`.
 | C-03 | S1 | Long-lived storage key leaks | Temporary, table-scoped credentials | `core/isolation_test.py` | partial: temporary keys working; table-level limit not tested here; Delta keys still long-lived |
 | C-04 | S2 | Lateral movement | Network segmentation | Blocked connection fails | planned |
 | C-05 | S2 | Traffic read or altered | TLS with a private CA | Plaintext request is refused | planned |
-| C-06 | S3 | Container escape or abuse | Non-root, dropped capabilities | Runtime inspection check | planned |
+| C-06 | S3 | Container escape or abuse | Non-root, dropped capabilities | `core/hardening_test.py` (job containers only so far) | planned |
 | C-07 | S3 | Vulnerable or swapped image | Digest pinning and scanning | CI fails on critical findings | planned |
 | C-08 | S4 | Misuse goes unnoticed | Audit logs and key rotation | Old key fails; use is logged | planned |
 | C-09 | S2 | Storage auth bypassed via internal ports | Private storage network, signed internal calls | `infra/scripts/test-network.sh` | Verified |
