@@ -1,0 +1,6 @@
+# Read only on the broker's first start. Later changes need `rpk cluster config set`.
+enable_sasl: true              # every Kafka client must log in, and ACLs are enforced
+admin_api_require_auth: true   # by default the admin API gives anyone superuser access
+superusers: [admin]
+auto_create_topics_enabled: false
+enable_metrics_reporter: false
