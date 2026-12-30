@@ -1,5 +1,5 @@
 # Local development stack: single node, no TLS.
-# Run infra/scripts/storage_config.py before the first start.
+# Run infra/scripts/storage_config.py and network_config.py before the first start.
 # Platform services only. Pipeline jobs live in pipelines/<name>/compose.yaml.
 
 # Shared by the one-off bootstrap job and the Polaris server.
@@ -72,6 +72,7 @@ services:
       RPK_USER: admin
       RPK_PASS: ${KAFKA_ADMIN_PASSWORD}
       RPK_SASL_MECHANISM: SCRAM-SHA-256
+    networks: [broker]  # plus one network per pipeline, see generated/networks.yaml
     volumes:
       - rpdata:/var/lib/redpanda/data
       - ./redpanda-bootstrap.yaml:/etc/redpanda/.bootstrap.yaml:ro
@@ -92,6 +93,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [backend]  # only the catalog may talk to the database
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "polaris"]
       interval: 5s
@@ -103,6 +105,7 @@ services:
   polaris-bootstrap:
     image: apache/polaris-admin-tool:1.8.0
     environment: *polaris-db
+    networks: [backend]
     command: ["bootstrap", "-r", "default-realm", "-c", "default-realm,root,${POLARIS_SECRET}"]
     depends_on:
       postgres: {condition: service_healthy}
@@ -118,14 +121,20 @@ services:
       AWS_SECRET_ACCESS_KEY: ${POLARIS_S3_SECRET_KEY:?run infra/scripts/storage_config.py}
       AWS_REGION: us-east-1
     ports: ["127.0.0.1:8181:8181", "127.0.0.1:8182:8182"]
+    networks: [backend, default]
     depends_on:
       polaris-bootstrap: {condition: service_completed_successfully}
     mem_limit: 1g
     restart: unless-stopped
 
+# "default" carries the ports published to the host. Pipeline jobs are not on it.
 networks:
   default:
   storage:
+    internal: true
+  backend:
+    internal: true
+  broker:
     internal: true
 
 volumes:
