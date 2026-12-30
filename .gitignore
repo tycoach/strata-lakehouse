@@ -12,3 +12,5 @@ certs/
 __pycache__/
 *.pyc
 .venv/
+# Written by infra/scripts/network_config.py
+generated/

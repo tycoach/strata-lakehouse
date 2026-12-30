@@ -10,8 +10,8 @@ services:
     # Only this pipeline's keys. Written by infra/scripts/setup_access.py.
     env_file: [../../secrets/pipelines/wikimedia.env]
 
-# Join the platform's network.
+# This pipeline's own network, created by the platform.
 networks:
   default:
-    name: lakehouse_default
+    name: lakehouse_pipe_wikimedia
     external: true

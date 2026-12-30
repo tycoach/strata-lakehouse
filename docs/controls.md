@@ -7,9 +7,9 @@ Status: `planned` until its test passes, then `verified`.
 | C-01 | S0 | Secret committed to Git | Pre-commit and CI secret scan | `infra/scripts/test-secret-scan.sh` | Verified |
 | C-02 | S1 | Pipeline reaches other data | Separate principals and roles | `infra/scripts/test_access.py`, `core/isolation_test.py` | Verified |
 | C-03 | S1 | Long-lived storage key leaks | Temporary, table-scoped credentials | `core/isolation_test.py` | partial: temporary keys working; table-level limit not tested here; Delta keys still long-lived |
-| C-04 | S2 | Lateral movement | Network segmentation | Blocked connection fails | planned |
+| C-04 | S2 | Lateral movement | One internal network per pipeline; private database network | `infra/scripts/test-segmentation.sh` | Verified |
 | C-05 | S2 | Traffic read or altered | TLS with a private CA | Plaintext request is refused | planned |
-| C-06 | S3 | Container escape or abuse | Non-root, dropped capabilities | `core/hardening_test.py` (job containers only so far) | planned |
+| C-06 | S3 | Container escape or abuse | Non-root, dropped capabilities | `core/hardening_test.py` (job containers only so far) | partial: job containers verified; service containers pending |
 | C-07 | S3 | Vulnerable or swapped image | Digest pinning and scanning | CI fails on critical findings | planned |
 | C-08 | S4 | Misuse goes unnoticed | Audit logs and key rotation | Old key fails; use is logged | planned |
 | C-09 | S2 | Storage auth bypassed via internal ports | Private storage network, signed internal calls | `infra/scripts/test-network.sh` | Verified |

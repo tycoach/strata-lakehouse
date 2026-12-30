@@ -30,7 +30,10 @@ is loaded. Public source data can still contain usernames or IP addresses.
 - Delta storage keys are static, one per pipeline, and not rotated.
 - Service containers (storage, catalog, database, broker) are not hardened yet.
 - Broker traffic is unencrypted (SASL protects passwords, not messages).
-- No TLS; compute, catalog, database and storage gateway share one network.
+- No TLS.
+- Every job network reaches the storage gateway, catalog and broker on all their ports,
+  including the catalog's management port (8182). Networks do not filter by port.
+- Gateway, catalog and broker are shared, so one of them being taken over spans pipelines.
 - Secrets are environment variables, visible through `docker inspect`.
 - `infra/scripts/init-catalog.sh` passes a secret on the curl command line.
 - Images are pinned by tag, not digest. Library checksums are trusted from the first build.
