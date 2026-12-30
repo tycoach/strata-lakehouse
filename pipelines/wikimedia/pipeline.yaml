@@ -1,3 +1,5 @@
 # The folder name is the pipeline's identity: namespace, principal and roles.
 name: wikimedia
 description: Wikimedia recent changes (first pipeline)
+# Writes are refused once the pipeline's bucket passes this (checked about once a minute).
+storage_quota_mb: 10240

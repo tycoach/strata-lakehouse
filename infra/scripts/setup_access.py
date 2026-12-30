@@ -1,4 +1,4 @@
-"""Give every pipeline its own identity, limited to its own namespace. Safe to rerun.
+"""Give every pipeline its own identity, limited to its own catalog. Safe to rerun.
 
 This is the only routine script that uses the Polaris root account.
 """
@@ -41,11 +41,12 @@ def ensure_principal(name: str, token: str) -> None:
 def onboard(name: str, token: str) -> None:
     principal_role = f"{name}_principal_role"
     catalog_role = f"{name}_catalog_role"
-    roles = f"{p.MANAGEMENT}/catalogs/{p.CATALOG}/catalog-roles"
+    roles = f"{p.MANAGEMENT}/catalogs/{name}/catalog-roles"
+    api = p.catalog_api(name)
 
-    ensure("POST", f"{p.CATALOG_API}/namespaces", token, {"namespace": [name]})
+    ensure("POST", f"{api}/namespaces", token, {"namespace": [name]})
     # A table for the access test to aim at.
-    ensure("POST", f"{p.CATALOG_API}/namespaces/{name}/tables", token, p.table_spec("access_probe"))
+    ensure("POST", f"{api}/namespaces/{name}/tables", token, p.table_spec("access_probe"))
 
     ensure_principal(name, token)
     ensure("POST", f"{p.MANAGEMENT}/principal-roles", token,
@@ -53,7 +54,7 @@ def onboard(name: str, token: str) -> None:
     ensure("PUT", f"{p.MANAGEMENT}/principals/pipeline_{name}/principal-roles", token,
            {"principalRole": {"name": principal_role}})
     ensure("POST", roles, token, {"catalogRole": {"name": catalog_role}})
-    ensure("PUT", f"{p.MANAGEMENT}/principal-roles/{principal_role}/catalog-roles/{p.CATALOG}",
+    ensure("PUT", f"{p.MANAGEMENT}/principal-roles/{principal_role}/catalog-roles/{name}",
            token, {"catalogRole": {"name": catalog_role}})
     for privilege in PRIVILEGES:
         ensure("PUT", f"{roles}/{catalog_role}/grants", token,

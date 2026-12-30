@@ -1,2 +1,4 @@
 name: sandbox
 description: Second tenant, used to prove one pipeline cannot reach another
+# Writes are refused once the pipeline's bucket passes this (checked about once a minute).
+storage_quota_mb: 1024

@@ -3,10 +3,11 @@
 Output goes to secrets/storage/ (never committed). Safe to rerun: existing keys are kept.
 Rerun and restart the gateway after adding a pipeline.
 
-Who can touch what:
+Each pipeline has its own bucket. Who can touch what:
   admin           everything (operator tasks only)
-  polaris         nothing directly; may only assume the role limited to iceberg/
-  pipeline_<name> delta/<name>/ only
+  polaris         nothing directly; may only assume the per-pipeline Iceberg roles
+  pipeline_<name> delta/ in its own bucket
+  role iceberg-<name>  iceberg/ in that pipeline's bucket
 """
 import base64
 import json
@@ -14,21 +15,20 @@ import secrets
 
 import polaris as p
 
-BUCKET = "arn:aws:s3:::lakehouse"
 ACCOUNT = "arn:aws:iam::000000000000"
-ICEBERG_ROLE = f"{ACCOUNT}:role/polaris-iceberg"
 OUT = p.ROOT_DIR / "secrets" / "storage"
 
 
-def folder_policy(folder: str) -> dict:
-    """Read and write inside one folder, and list only that folder."""
+def folder_policy(bucket: str, folder: str) -> dict:
+    """Read and write inside one folder of one bucket, and list only that folder."""
+    arn = f"arn:aws:s3:::{bucket}"
     return {"Version": "2012-10-17", "Statement": [
         {"Effect": "Allow",
          "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject",
                     "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"],
          # The exact name is included so Spark can check whether the folder exists.
-         "Resource": [f"{BUCKET}/{folder}", f"{BUCKET}/{folder}/*"]},
-        {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": BUCKET,
+         "Resource": [f"{arn}/{folder}", f"{arn}/{folder}/*"]},
+        {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": arn,
          "Condition": {"StringLike": {"s3:prefix": [folder, f"{folder}/*"]}}},
     ]}
 
@@ -58,26 +58,28 @@ def build(env: dict[str, str], names: list[str]) -> tuple[dict, dict]:
         identity("polaris", env["POLARIS_S3_ACCESS_KEY"], env["POLARIS_S3_SECRET_KEY"],
                  actions=[]),
     ]
-    policies = []
+    policies, roles = [], []
     for name in names:
         prefix = f"PIPELINE_{name.upper()}_S3"
         identities.append(identity(
             f"pipeline_{name}", env[f"{prefix}_ACCESS_KEY"], env[f"{prefix}_SECRET_KEY"],
             policyNames=[f"delta-{name}"]))
         policies.append({"name": f"delta-{name}",
-                         "content": json.dumps(folder_policy(f"delta/{name}"))})
+                         "content": json.dumps(folder_policy(p.bucket(name), "delta"))})
+        roles.append({
+            "roleName": f"iceberg-{name}", "roleArn": f"{ACCOUNT}:role/iceberg-{name}",
+            "trustPolicy": {"Version": "2012-10-17", "Statement": [{
+                "Effect": "Allow", "Action": ["sts:AssumeRole"],
+                "Principal": {"AWS": f"{ACCOUNT}:user/polaris"}}]},
+            "attachedPolicies": [f"IcebergOnly-{name}"]})
 
     iam = {
         "sts": {"tokenDuration": "1h", "maxSessionLength": "12h", "issuer": "strata",
                 "signingKey": env["STS_SIGNING_KEY"]},
         "policy": {"defaultEffect": "Deny", "storeType": "memory"},
-        "policies": [{"name": "IcebergOnly", "document": folder_policy("iceberg")}],
-        "roles": [{
-            "roleName": "polaris-iceberg", "roleArn": ICEBERG_ROLE,
-            "trustPolicy": {"Version": "2012-10-17", "Statement": [{
-                "Effect": "Allow", "Action": ["sts:AssumeRole"],
-                "Principal": {"AWS": f"{ACCOUNT}:user/polaris"}}]},
-            "attachedPolicies": ["IcebergOnly"]}],
+        "policies": [{"name": f"IcebergOnly-{name}",
+                      "document": folder_policy(p.bucket(name), "iceberg")} for name in names],
+        "roles": roles,
     }
     return {"identities": identities, "policies": policies}, iam
 

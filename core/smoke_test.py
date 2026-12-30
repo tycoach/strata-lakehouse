@@ -5,9 +5,9 @@ Safe to rerun: both tables are replaced each time.
 from delta.tables import DeltaTable
 from pyspark.sql import SparkSession
 
-from session import PIPELINE, build_session
+from session import PIPELINE, bucket_of, build_session
 
-DELTA_PATH = f"s3a://lakehouse/delta/{PIPELINE}/_smoke"
+DELTA_PATH = f"s3a://{bucket_of(PIPELINE)}/delta/_smoke"
 ICEBERG_TABLE = f"lake.{PIPELINE}.smoke_events"
 
 
