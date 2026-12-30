@@ -1,7 +1,7 @@
 """Controls C-09 and C-10: attack storage and the broker from the data network, without
 credentials, as a compromised container would.
 
-Run through scripts/test-network.sh.
+Run through infra/scripts/test-network.sh.
 """
 import socket
 import struct

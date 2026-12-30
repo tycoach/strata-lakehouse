@@ -4,16 +4,17 @@ Status: `planned` until its test passes, then `verified`.
 
 | ID | Stage | Threat | Control | Test | Status |
 |---|---|---|---|---|---|
-| C-01 | S0 | Secret committed to Git | Pre-commit and CI secret scan | `scripts/test-secret-scan.sh` | Verified |
-| C-02 | S1 | Pipeline reaches other data | Separate principals and roles | `scripts/test_access.py`, `jobs/isolation_test.py` | Verified |
-| C-03 | S1 | Long-lived storage key leaks | Temporary, table-scoped credentials | `jobs/isolation_test.py` | partial: temporary keys working; table-level limit not tested here; Delta keys still long-lived |
+| C-01 | S0 | Secret committed to Git | Pre-commit and CI secret scan | `infra/scripts/test-secret-scan.sh` | Verified |
+| C-02 | S1 | Pipeline reaches other data | Separate principals and roles | `infra/scripts/test_access.py`, `core/isolation_test.py` | Verified |
+| C-03 | S1 | Long-lived storage key leaks | Temporary, table-scoped credentials | `core/isolation_test.py` | partial: temporary keys working; table-level limit not tested here; Delta keys still long-lived |
 | C-04 | S2 | Lateral movement | Network segmentation | Blocked connection fails | planned |
 | C-05 | S2 | Traffic read or altered | TLS with a private CA | Plaintext request is refused | planned |
 | C-06 | S3 | Container escape or abuse | Non-root, dropped capabilities | Runtime inspection check | planned |
 | C-07 | S3 | Vulnerable or swapped image | Digest pinning and scanning | CI fails on critical findings | planned |
 | C-08 | S4 | Misuse goes unnoticed | Audit logs and key rotation | Old key fails; use is logged | planned |
-| C-09 | S2 | Storage auth bypassed via internal ports | Private storage network, signed internal calls | `scripts/test-network.sh` | Verified |
-| C-10 | S1 | Pipeline reads or poisons another's events | Broker login and topic ACLs per pipeline | `scripts/test_streaming.py`, `scripts/test-network.sh` | Verified |
+| C-09 | S2 | Storage auth bypassed via internal ports | Private storage network, signed internal calls | `infra/scripts/test-network.sh` | Verified |
+| C-10 | S1 | Pipeline reads or poisons another's events | Broker login and topic ACLs per pipeline | `infra/scripts/test_streaming.py`, `infra/scripts/test-network.sh` | Verified |
+| C-11 | S1 | Pipeline code or secrets leak into the platform | Separate folders and Compose projects | `infra/scripts/test_boundary.py` | Verified|
 
 Framework mapping (CIS Docker Benchmark, OWASP API Security Top 10) is added per
 control when it is implemented and checked against the current text.

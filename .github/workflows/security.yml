@@ -13,3 +13,11 @@ jobs:
           persist-credentials: false
       - name: Scan history for secrets
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.0 git /repo --redact
+  boundary:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Platform and pipelines stay separate
+        run: python3 infra/scripts/test_boundary.py

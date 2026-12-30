@@ -1,6 +1,7 @@
 """Controls C-02 and C-03: a job tries to reach another pipeline's data and must fail.
 
-Usage: PIPELINE=sandbox docker compose run --rm spark /opt/work/jobs/isolation_test.py wikimedia
+Usage: docker compose -f pipelines/<name>/compose.yaml run --rm spark \
+           /opt/work/core/isolation_test.py <other pipeline>
 Run both pipelines' smoke tests first, so there is something to steal.
 """
 import os

@@ -1,0 +1,13 @@
+# The job every pipeline runs. Pipelines extend it and add only their own secrets and cache.
+# Paths here are relative to infra/.
+services:
+  spark:
+    image: spark:4.1.4-scala2.13-java17-python3-ubuntu
+    user: root  # local development only: lets Spark write the jar cache volume
+    entrypoint: ["/opt/spark/bin/spark-submit"]
+    environment:
+      AWS_REGION: us-east-1
+    volumes:
+      - ./spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - ../core:/opt/work/core:ro
+    mem_limit: 5g

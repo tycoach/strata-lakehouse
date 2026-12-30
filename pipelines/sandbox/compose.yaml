@@ -1,0 +1,22 @@
+# Jobs for this pipeline. Start the platform first.
+#   docker compose -f pipelines/sandbox/compose.yaml run --rm spark /opt/work/core/smoke_test.py
+name: strata-sandbox
+
+services:
+  spark:
+    extends:
+      file: ../../infra/job.yaml
+      service: spark
+    # Only this pipeline's keys. Written by infra/scripts/setup_access.py.
+    env_file: [../../secrets/pipelines/sandbox.env]
+    volumes:
+      - ivycache:/root/.ivy2  # not shared: one pipeline could tamper with another's libraries
+
+volumes:
+  ivycache:
+
+# Join the platform's network.
+networks:
+  default:
+    name: lakehouse_default
+    external: true

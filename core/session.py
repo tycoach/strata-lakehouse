@@ -6,7 +6,7 @@ from pyspark.sql import SparkSession
 
 PIPELINE = os.environ.get("PIPELINE")
 if not PIPELINE:
-    sys.exit("No pipeline selected. Run as: PIPELINE=<name> docker compose run --rm spark ...")
+    sys.exit("No pipeline selected. Run jobs with: docker compose -f pipelines/<name>/compose.yaml run ...")
 
 
 def build_session(app: str) -> SparkSession:
