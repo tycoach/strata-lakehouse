@@ -20,7 +20,7 @@ Both were reproduced against SeaweedFS 4.59.
 - Unused catalog services on the gateway are switched off.
 
 ## Proof
-`scripts/test-network.sh` (control C-09).
+`infra/scripts/test-network.sh` (control C-09).
 
 ## Lesson
 Catalog permissions mean nothing if storage can be reached another way. Test the

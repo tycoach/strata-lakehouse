@@ -1,0 +1,134 @@
+# Local development stack: single node, no TLS.
+# Run infra/scripts/storage_config.py before the first start.
+# Platform services only. Pipeline jobs live in pipelines/<name>/compose.yaml.
+
+# Shared by the one-off bootstrap job and the Polaris server.
+x-polaris-db: &polaris-db
+  POLARIS_PERSISTENCE_TYPE: relational-jdbc
+  QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/polaris
+  QUARKUS_DATASOURCE_USERNAME: polaris
+  QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+
+services:
+  # Storage internals (master, volume, filer). No authentication on most of these
+  # ports, so this service sits on a private network that only the gateway joins.
+  s3-store:
+    image: chrislusf/seaweedfs:4.59
+    command: server -dir=/data -filer -ip=s3-store -ip.bind=0.0.0.0 -volume.max=0 -master.volumeSizeLimitMB=1024 -master.telemetry=false
+    environment:
+      WEED_JWT_FILER_SIGNING_KEY: ${STORAGE_SIGNING_KEY:?missing in .env}
+    volumes: [storedata:/data]
+    networks: [storage]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://s3-store:9333/cluster/status && wget -q -O /dev/null http://s3-store:8888/"]
+      interval: 5s
+      retries: 30
+    mem_limit: 1g
+    restart: unless-stopped
+
+  # S3 gateway: the only storage component other services can reach.
+  # The signing key makes its internal control port (18333) require authentication.
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    command: >-
+      s3 -filer=s3-store:8888 -port=8333 -port.iceberg=0 -port.lance=0
+      -config=/etc/strata/identities.json -iam.config=/etc/strata/iam.json
+    environment:
+      WEED_JWT_FILER_SIGNING_KEY: ${STORAGE_SIGNING_KEY:?missing in .env}
+    volumes: [../secrets/storage:/etc/strata:ro]
+    ports: ["127.0.0.1:8333:8333"]
+    networks: [storage, default]
+    depends_on:
+      s3-store: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      retries: 30
+    mem_limit: 512m
+    restart: unless-stopped
+
+  # On-demand S3 client: docker compose run --rm awscli s3 ls
+  awscli:
+    image: amazon/aws-cli
+    profiles: [tools]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://s3:8333
+
+  # Event broker (Kafka API). No host port: every client is a container.
+  # Internal RPC, HTTP proxy and schema registry listen on loopback only, so other
+  # containers cannot reach them. The admin API requires a login.
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    command: >-
+      redpanda start --smp 1 --memory 1G --reserve-memory 0M --overprovisioned --check=false
+      --kafka-addr PLAINTEXT://0.0.0.0:9092 --advertise-kafka-addr PLAINTEXT://redpanda:9092
+      --rpc-addr 127.0.0.1:33145 --advertise-rpc-addr 127.0.0.1:33145
+      --pandaproxy-addr 127.0.0.1:8082 --schema-registry-addr 127.0.0.1:8081
+    environment:
+      RP_BOOTSTRAP_USER: admin:${KAFKA_ADMIN_PASSWORD:?missing in .env}:SCRAM-SHA-256
+      RPK_USER: admin
+      RPK_PASS: ${KAFKA_ADMIN_PASSWORD}
+      RPK_SASL_MECHANISM: SCRAM-SHA-256
+    volumes:
+      - rpdata:/var/lib/redpanda/data
+      - ./redpanda-bootstrap.yaml:/etc/redpanda/.bootstrap.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -qE 'Healthy:.+true'"]
+      interval: 5s
+      retries: 30
+    mem_limit: 1536m
+    restart: unless-stopped
+
+  # Catalog state
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: polaris
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: polaris
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "polaris"]
+      interval: 5s
+      retries: 20
+    mem_limit: 512m
+    restart: unless-stopped
+
+  # Runs once: creates the metastore tables and the root principal
+  polaris-bootstrap:
+    image: apache/polaris-admin-tool:1.8.0
+    environment: *polaris-db
+    command: ["bootstrap", "-r", "default-realm", "-c", "default-realm,root,${POLARIS_SECRET}"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  # Iceberg REST catalog
+  polaris:
+    image: apache/polaris:1.8.0
+    environment:
+      <<: *polaris-db
+      POLARIS_REALM_CONTEXT_REALMS: default-realm
+      # Polaris's own key has no direct data access; it can only request limited ones.
+      AWS_ACCESS_KEY_ID: ${POLARIS_S3_ACCESS_KEY:?run infra/scripts/storage_config.py}
+      AWS_SECRET_ACCESS_KEY: ${POLARIS_S3_SECRET_KEY:?run infra/scripts/storage_config.py}
+      AWS_REGION: us-east-1
+    ports: ["127.0.0.1:8181:8181", "127.0.0.1:8182:8182"]
+    depends_on:
+      polaris-bootstrap: {condition: service_completed_successfully}
+    mem_limit: 1g
+    restart: unless-stopped
+
+networks:
+  default:
+  storage:
+    internal: true
+
+volumes:
+  storedata:
+  pgdata:
+  rpdata:

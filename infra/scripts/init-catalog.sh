@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
 set -a; . ./.env; set +a
 API=http://127.0.0.1:8181/api
 
