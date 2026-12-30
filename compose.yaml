@@ -57,6 +57,31 @@ services:
       AWS_DEFAULT_REGION: us-east-1
       AWS_ENDPOINT_URL: http://s3:8333
 
+  # Event broker (Kafka API). No host port: every client is a container.
+  # Internal RPC, HTTP proxy and schema registry listen on loopback only, so other
+  # containers cannot reach them. The admin API requires a login.
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    command: >-
+      redpanda start --smp 1 --memory 1G --reserve-memory 0M --overprovisioned --check=false
+      --kafka-addr PLAINTEXT://0.0.0.0:9092 --advertise-kafka-addr PLAINTEXT://redpanda:9092
+      --rpc-addr 127.0.0.1:33145 --advertise-rpc-addr 127.0.0.1:33145
+      --pandaproxy-addr 127.0.0.1:8082 --schema-registry-addr 127.0.0.1:8081
+    environment:
+      RP_BOOTSTRAP_USER: admin:${KAFKA_ADMIN_PASSWORD:?missing in .env}:SCRAM-SHA-256
+      RPK_USER: admin
+      RPK_PASS: ${KAFKA_ADMIN_PASSWORD}
+      RPK_SASL_MECHANISM: SCRAM-SHA-256
+    volumes:
+      - rpdata:/var/lib/redpanda/data
+      - ./infra/redpanda-bootstrap.yaml:/etc/redpanda/.bootstrap.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -qE 'Healthy:.+true'"]
+      interval: 5s
+      retries: 30
+    mem_limit: 1536m
+    restart: unless-stopped
+
   # Catalog state
   postgres:
     image: postgres:17
@@ -126,4 +151,5 @@ networks:
 volumes:
   storedata:
   pgdata:
+  rpdata:
   ivycache:

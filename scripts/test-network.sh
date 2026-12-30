@@ -8,4 +8,4 @@ store=$(docker compose ps -q s3-store)
 store_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$store")
 
 docker run --rm --network lakehouse_default -v "$PWD/scripts:/probe:ro" python:3.12-slim \
-  sh -c "pip install -q --root-user-action=ignore grpcio==1.86.1 && python /probe/test_network.py s3 $store_ip"
+  sh -c "pip install -q --root-user-action=ignore grpcio==1.86.1 && python /probe/test_network.py s3 $store_ip redpanda"
