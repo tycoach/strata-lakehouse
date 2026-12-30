@@ -33,13 +33,22 @@ docker run --rm python:3.12-slim python3 -c \
   'import socket; socket.create_connection(("1.1.1.1", 443), timeout=5)' \
   || { echo "this machine has no internet; cannot test that jobs lack it"; exit 2; }
 
+# Jobs must not be able to use any producer's way out.
+proxies=()
+for n in "${names[@]}"; do
+  proxy=$(docker compose ps -q "egress-$n" 2>/dev/null) || proxy=""
+  [ -z "$proxy" ] && continue
+  ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"lakehouse_egress_$n\").IPAddress}}" "$proxy")
+  proxies+=("deny:$n's egress proxy=$ip:3128")
+done
+
 status=0
 for n in "${names[@]}"; do
   echo "== $n"
   targets=(allow=s3:8333 allow=polaris:8181 allow=redpanda:9092
            "deny:the database=$database_ip:5432"
            "deny:storage internals=$store_ip:8888"
-           "deny:the internet=1.1.1.1:443")
+           "deny:the internet=1.1.1.1:443" "${proxies[@]}")
   for other in "${names[@]}"; do
     # Reaching its own listener proves the listeners work and the refusals mean something.
     if [ "$other" = "$n" ]; then targets+=("allow:its own network=${listener[$other]}:8000")

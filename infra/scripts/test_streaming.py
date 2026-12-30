@@ -27,19 +27,39 @@ def refused(label: str, args: list[str], login: tuple, stdin: str = "") -> None:
     report(any(word in output for word in DENIED), label, output)
 
 
+def admin(args: list[str], password: str) -> None:
+    code, output = rpk(args, "admin", password)
+    if code != 0:
+        raise SystemExit(f"rpk {' '.join(args[:3])} failed:\n{output}")
+
+
 def main() -> None:
     env = p.load_env()
     names = p.pipelines()
     if len(names) < 2:
         raise SystemExit("Need at least two pipelines to test isolation.")
 
+    # A throwaway topic per pipeline, under the same permissions as the real one,
+    # so that test messages never land among real events.
+    admin_password = env["KAFKA_ADMIN_PASSWORD"]
+    topics = [f"{name}.acltest" for name in names]
+    rpk(["topic", "delete", *topics], "admin", admin_password)  # left by an interrupted run
+    admin(["topic", "create", *topics, "-p", "1", "-r", "1"], admin_password)
+    try:
+        check(env, names)
+    finally:
+        admin(["topic", "delete", *topics], admin_password)
+    sys.exit(1 if failures else 0)
+
+
+def check(env: dict[str, str], names: list[str]) -> None:
     for name in names:
         other = next(n for n in names if n != name)
         producer, producer_key = account(name, "producer")
         consumer, consumer_key = account(name, "consumer")
         send = (producer, env[producer_key])
         receive = (consumer, env[consumer_key])
-        mine, theirs = f"{name}.raw", f"{other}.raw"
+        mine, theirs = f"{name}.acltest", f"{other}.raw"
         read = ["topic", "consume", "-n", "1", "-o", "start"]
 
         # Positive controls first: without them a broken broker would look secure.
@@ -61,8 +81,6 @@ def main() -> None:
                 ["security", "user", "create", "intruder", "-p", "not-a-real-password"], receive)
         refused(f"{name} producer with a wrong password",
                 ["topic", "list"], (producer, "wrong-password"))
-
-    sys.exit(1 if failures else 0)
 
 
 if __name__ == "__main__":

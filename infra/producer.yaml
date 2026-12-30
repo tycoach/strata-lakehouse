@@ -1,0 +1,28 @@
+# The producer every streaming pipeline runs. Pipelines extend it and add their
+# config, secrets and networks. Paths here are relative to infra/.
+services:
+  producer:
+    image: strata-producer:local
+    build: ./images/producer
+    pull_policy: never
+    environment:
+      KAFKA_BROKER: redpanda:9092
+      EGRESS_PROXY: egress:3128
+      STATE_DIR: /var/lib/producer
+    volumes:
+      - ../core:/opt/work/core:ro
+      - producerstate:/var/lib/producer  # the resume point survives restarts
+    # It reads hostile input from the internet, so it gets as little as possible.
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    cpus: 1
+    mem_limit: 256m
+    restart: unless-stopped
+    stop_grace_period: 45s  # time to flush before being killed
+
+volumes:
+  producerstate:

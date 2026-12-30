@@ -36,6 +36,22 @@ def quota_mb(pipeline: str) -> int:
     return int(found.group(1))
 
 
+def egress_hosts(pipeline: str) -> list[str]:
+    """Internet hosts the pipeline's producer may call: egress: [a.example.org]."""
+    text = (ROOT_DIR / "pipelines" / pipeline / "pipeline.yaml").read_text()
+    if not re.search(r"^egress:", text, re.MULTILINE):
+        return []
+    found = re.search(r"^egress:[ \t]*\[([^\]\n]*)\][ \t]*(?:#.*)?$", text, re.MULTILINE)
+    if not found:
+        raise SystemExit(f"{pipeline}: write egress on one line, as egress: [host, host]")
+    hosts = [h.strip() for h in found.group(1).split(",") if h.strip()]
+    for host in hosts:
+        # A full host name only: no addresses, wildcards, ports or parent domains.
+        if not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}", host):
+            raise SystemExit(f"{pipeline}: not an allowed egress host name: {host!r}")
+    return hosts
+
+
 def catalog_api(catalog: str) -> str:
     """Iceberg REST base URL of one pipeline's catalog."""
     return f"{BASE}/catalog/v1/{catalog}"

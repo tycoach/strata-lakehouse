@@ -21,3 +21,5 @@ jobs:
           persist-credentials: false
       - name: Platform and pipelines stay separate
         run: python3 infra/scripts/test_boundary.py
+      - name: Producer logic and egress rules
+        run: python3 infra/scripts/test_producer.py

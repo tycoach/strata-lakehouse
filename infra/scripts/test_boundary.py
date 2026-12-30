@@ -31,7 +31,9 @@ def main() -> None:
             report(False, f"{name} has its own compose.yaml")
             continue
         used = set(re.findall(r"secrets/[\w./-]+", compose.read_text()))
-        report(used == {f"secrets/pipelines/{name}.env"}, f"{name} reads only its own secrets")
+        job = f"secrets/pipelines/{name}.env"
+        own = {job, f"secrets/pipelines/{name}.producer.env"}
+        report(job in used and used <= own, f"{name} reads only its own secrets")
 
     sys.exit(1 if failures else 0)
 

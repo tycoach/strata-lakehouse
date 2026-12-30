@@ -41,16 +41,30 @@ def allow(user: str, operations: list[str], resources: list[str]) -> None:
     admin(args)
 
 
+def write_producer_env(name: str, user: str, password: str) -> None:
+    """The only secrets a pipeline's producer receives: a write-only broker login."""
+    folder = p.ROOT_DIR / "secrets" / "pipelines"
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.parent.chmod(0o700)
+    path = folder / f"{name}.producer.env"
+    path.touch(mode=0o600)
+    path.write_text(f"PIPELINE={name}\nKAFKA_USER={user}\nKAFKA_PASSWORD={password}\n")
+
+
 def main() -> None:
     for name in p.pipelines():
         producer, producer_key = account(name, "producer")
         consumer, consumer_key = account(name, "consumer")
-        admin(["topic", "create", f"{name}.raw", "-p", "3", "-r", "1",
-               "--if-not-exists", *TOPIC_CONFIG])
+        # .rejects holds events the producer could not accept, for inspection.
+        for topic, partitions in ((f"{name}.raw", "3"), (f"{name}.rejects", "1")):
+            admin(["topic", "create", topic, "-p", partitions, "-r", "1",
+                   "--if-not-exists", *TOPIC_CONFIG])
         ensure_user(producer, producer_key)
         ensure_user(consumer, consumer_key)
         allow(producer, ["write", "describe"], ["--topic", f"{name}."])
         allow(consumer, ["read", "describe"], ["--topic", f"{name}.", "--group", f"{name}."])
+        if p.egress_hosts(name):
+            write_producer_env(name, producer, p.load_env()[producer_key])
         print(f"streaming ready: {name}.raw")
 
 

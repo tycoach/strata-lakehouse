@@ -15,7 +15,8 @@ Status: `planned` until its test passes, then `verified`.
 | C-09 | S2 | Storage auth bypassed via internal ports | Private storage network, signed internal calls | `infra/scripts/test-network.sh` | Verified |
 | C-10 | S1 | Pipeline reads or poisons another's events | Broker login and topic ACLs per pipeline | `infra/scripts/test_streaming.py`, `infra/scripts/test-network.sh` | Verified |
 | C-11 | S1 | Pipeline code or secrets leak into the platform | Separate folders and Compose projects | `infra/scripts/test_boundary.py` | Verified|
-| C-12 | S1 | One pipeline fills the disk | Own bucket per pipeline with a soft quota | `infra/scripts/test-quota.sh` | planned |
+| C-12 | S1 | One pipeline fills the disk | Own bucket per pipeline with a soft quota | `infra/scripts/test-quota.sh` | Verified |
+| C-13 | S2 | A compromised producer sends data out or reaches inside | Own networks; proxy allows HTTPS to declared hosts only; write-only broker login | `infra/scripts/test-egress.sh`, `infra/scripts/test_producer.py` | Verified|
 
 Framework mapping (CIS Docker Benchmark, OWASP API Security Top 10) is added per
 control when it is implemented and checked against the current text.
