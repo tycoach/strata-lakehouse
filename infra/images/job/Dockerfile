@@ -14,10 +14,20 @@ RUN touch /tmp/noop.py && /opt/spark/bin/spark-submit --master local[1] \
 RUN cd /tmp/ivy/jars && sha256sum *.jar > /tmp/jars.actual \
     && if [ -s /tmp/jars.lock ]; then diff /tmp/jars.lock /tmp/jars.actual; fi
 
-# Stage 2: the runtime image. Libraries are owned by root, so a job cannot alter them.
+# Stage 2: drop what Spark already ships. Our libraries go on Spark's classpath, where a second,
+# older copy of one would replace Spark's own. The lock still covers everything downloaded.
+FROM resolve AS prune
+RUN ls /opt/spark/jars | sed -E 's/\.jar$//; s/-[0-9].*//' > /tmp/spark.names \
+    && cd /tmp/ivy/jars \
+    && for jar in *.jar; do \
+         name=${jar%.jar}; name=${name#*_}; name=${name%%-[0-9]*}; \
+         if grep -qxF "$name" /tmp/spark.names; then rm "$jar"; fi; \
+       done
+
+# Stage 3: the runtime image. Libraries are owned by root, so a job cannot alter them.
 FROM ${SPARK_IMAGE}
 USER root
-COPY --from=resolve /tmp/ivy/jars/ /opt/strata/jars/
+COPY --from=prune /tmp/ivy/jars/ /opt/strata/jars/
 # Native libraries are unpacked now, so nothing has to run from /tmp later.
 COPY unpack-natives.py /tmp/unpack-natives.py
 RUN python3 -I /tmp/unpack-natives.py /opt/spark/jars /opt/strata/native && rm /tmp/unpack-natives.py

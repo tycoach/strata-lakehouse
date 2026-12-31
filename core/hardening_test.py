@@ -83,6 +83,9 @@ def main() -> None:
         report(can_compress(spark, codec), f"{codec} compression works")
     for folder in ("/opt/strata/jars", "/opt/strata/native", "/opt/spark/conf", "/opt/spark/work-dir", "/opt/work/core"):
         report(Path(folder).is_dir() and not can_write(folder), f"cannot write to {folder}")
+    copied = sum(jar.stat().st_size for jar in Path("/tmp").rglob("*.jar"))
+    report(copied < 100 * 1024 * 1024, "libraries are not copied into /tmp",
+           f"{copied // 1024 // 1024} MB of jars there")
     ports = exposed_ports()
     report(not ports, "no port is open to the network", ", ".join(ports))
     report(not spark.sparkContext.getConf().get("spark.jars.packages", ""),
