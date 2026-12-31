@@ -3,6 +3,8 @@ name: wikimedia
 description: Wikimedia recent changes (first pipeline)
 # Writes are refused once the pipeline's bucket passes this (checked about once a minute).
 storage_quota_mb: 10240
+# How long raw events stay in the Bronze table. Older rows and files are removed.
+bronze_retention_hours: 24
 
 # The only internet hosts this pipeline's producer can reach.
 egress: [stream.wikimedia.org]

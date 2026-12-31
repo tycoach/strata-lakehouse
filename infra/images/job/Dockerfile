@@ -8,7 +8,7 @@ USER root
 COPY jars.sha256 /tmp/jars.lock
 RUN touch /tmp/noop.py && /opt/spark/bin/spark-submit --master local[1] \
       --conf spark.jars.ivy=/tmp/ivy \
-      --packages io.delta:delta-spark_4.1_2.13:4.5.0,org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0,org.apache.iceberg:iceberg-aws-bundle:1.12.0,org.apache.hadoop:hadoop-aws:3.4.2 \
+      --packages io.delta:delta-spark_4.1_2.13:4.5.0,org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0,org.apache.iceberg:iceberg-aws-bundle:1.12.0,org.apache.hadoop:hadoop-aws:3.4.2,org.apache.spark:spark-sql-kafka-0-10_2.13:4.1.4 \
       /tmp/noop.py
 # Once the lock file has content, any added, missing or altered library stops the build.
 RUN cd /tmp/ivy/jars && sha256sum *.jar > /tmp/jars.actual \

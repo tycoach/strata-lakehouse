@@ -41,4 +41,5 @@ is loaded. Public source data can still contain usernames or IP addresses.
 - Secret scanning is pattern-based. Random passwords with no recognisable format can slip through.
 - The egress proxy checks the requested host name, not what travels inside the TLS tunnel.
   A compromised producer could abuse an allowed host, or another site on the same servers.
+- Spark jobs hold the pipeline's read-only broker login as environment variables.
 - The producer can reach the broker's ports, including the admin API, which requires a login.
