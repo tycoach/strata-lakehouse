@@ -1,5 +1,5 @@
 # Jobs and producer for this pipeline. Start the platform first.
-#   docker compose -f pipelines/wikimedia/compose.yaml up -d producer
+#   docker compose -f pipelines/wikimedia/compose.yaml up -d producer bronze
 #   docker compose -f pipelines/wikimedia/compose.yaml run --rm spark /opt/work/core/smoke_test.py
 name: strata-wikimedia
 
@@ -10,6 +10,21 @@ services:
       service: spark
     # Only this pipeline's keys. Written by infra/scripts/setup_access.py.
     env_file: [../../secrets/pipelines/wikimedia.env]
+
+  # Streams the raw topic into the Bronze Delta table (core/bronze.py).
+  bronze:
+    extends:
+      file: ../../infra/job.yaml
+      service: spark
+    env_file:
+      - ../../secrets/pipelines/wikimedia.env
+      - ../../secrets/pipelines/wikimedia.kafka.env  # read-only broker login
+    volumes:
+      - ./pipeline.yaml:/etc/strata/pipeline.yaml:ro
+    command: ["--master", "local[2]", "--driver-memory", "1g", "/opt/work/core/bronze.py"]
+    cpus: 2
+    mem_limit: 2g
+    restart: unless-stopped
 
   producer:
     extends:

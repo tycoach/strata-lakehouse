@@ -51,6 +51,16 @@ def write_producer_env(name: str, user: str, password: str) -> None:
     path.write_text(f"PIPELINE={name}\nKAFKA_USER={user}\nKAFKA_PASSWORD={password}\n")
 
 
+def write_consumer_env(name: str, user: str, password: str) -> None:
+    """The broker login a pipeline's Spark jobs use: read its own topics only."""
+    folder = p.ROOT_DIR / "secrets" / "pipelines"
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.parent.chmod(0o700)
+    path = folder / f"{name}.kafka.env"
+    path.touch(mode=0o600)
+    path.write_text(f"KAFKA_USER={user}\nKAFKA_PASSWORD={password}\n")
+
+
 def main() -> None:
     for name in p.pipelines():
         producer, producer_key = account(name, "producer")
@@ -63,6 +73,7 @@ def main() -> None:
         ensure_user(consumer, consumer_key)
         allow(producer, ["write", "describe"], ["--topic", f"{name}."])
         allow(consumer, ["read", "describe"], ["--topic", f"{name}.", "--group", f"{name}."])
+        write_consumer_env(name, consumer, p.load_env()[consumer_key])
         if p.egress_hosts(name):
             write_producer_env(name, producer, p.load_env()[producer_key])
         print(f"streaming ready: {name}.raw")

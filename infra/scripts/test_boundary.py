@@ -32,7 +32,8 @@ def main() -> None:
             continue
         used = set(re.findall(r"secrets/[\w./-]+", compose.read_text()))
         job = f"secrets/pipelines/{name}.env"
-        own = {job, f"secrets/pipelines/{name}.producer.env"}
+        own = {job, f"secrets/pipelines/{name}.producer.env",
+               f"secrets/pipelines/{name}.kafka.env"}
         report(job in used and used <= own, f"{name} reads only its own secrets")
 
     sys.exit(1 if failures else 0)
