@@ -134,7 +134,6 @@ def main() -> None:
     spark = build_session("bronze")
     path = table_path()
     create_table(spark, path)
-    maintain(spark, path, hours)
     query = (
         to_bronze(kafka_stream(spark))
         .coalesce(1)  # one file per batch, not one per broker partition
@@ -145,7 +144,7 @@ def main() -> None:
         .trigger(processingTime=TRIGGER)
         .start(path)
     )
-    due = time.monotonic() + MAINTENANCE_EVERY_SECONDS
+    due = time.monotonic() 
     while query.isActive:
         query.awaitTermination(30)
         report(query.lastProgress)
